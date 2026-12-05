@@ -3,6 +3,7 @@ package access
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"net/netip"
 )
@@ -32,14 +33,35 @@ func NewDstAddrFilter(checker AddressChecker, next Filter) DstAddrFilter {
 }
 
 func (f DstAddrFilter) Access(ctx context.Context, req *http.Request, username, network, address string) error {
-	addrport, err := netip.ParseAddrPort(address)
-	if err != nil {
-		// not an IP address, no action needed
-		return f.next.Access(ctx, req, username, network, address)
-	}
-	addr := addrport.Addr().Unmap()
-	if f.checker.Contains(addr) {
-		return ErrDestinationAddressNotAllowed{addr}
+	host := address
+	var err error
+	switch network {
+	case "tcp", "udp", "tcp4", "udp4", "tcp6", "udp6":
+		// addr:port split required
+		host, _, err = net.SplitHostPort(address)
+		if err != nil {
+			return err
+		}
+		if host == "" {
+			// special case for tcp*/udp* dials - empty host means unspecified address
+			switch network {
+			case "tcp4", "udp4":
+				host = "0.0.0.0"
+			default:
+				host = "::"
+			}
+		}
+		fallthrough
+	default:
+		// "ip*" network address family, singular address
+		if addr, err := netip.ParseAddr(host); err == nil {
+			// literal IP address
+			if f.checker.Contains(addr.WithZone("").Unmap()) {
+				return ErrDestinationAddressNotAllowed{addr}
+			}
+		}
+	case "unix", "unixgram", "unixpacket":
+		// IP addresses are out of question, skip
 	}
 	return f.next.Access(ctx, req, username, network, address)
 }
