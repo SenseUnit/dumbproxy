@@ -375,6 +375,8 @@ func TLSFactoryFromURL(u *url.URL) (func(c net.Conn, config *tls.Config) net.Con
 					Rand:                        config.Rand,
 					Time:                        config.Time,
 					Certificates:                castCertsToUCerts(config.Certificates),
+					VerifyPeerCertificate:       config.VerifyPeerCertificate,
+					VerifyConnection:            castVerifyConnectionToUVerifyConnection(config.VerifyConnection),
 					RootCAs:                     config.RootCAs,
 					NextProtos:                  config.NextProtos,
 					ServerName:                  config.ServerName,
@@ -438,4 +440,27 @@ func castCurvesToUCurves(curves []tls.CurveID) []utls.CurveID {
 		ucurves[i] = utls.CurveID(curve)
 	}
 	return ucurves
+}
+
+func castVerifyConnectionToUVerifyConnection(fn func(tls.ConnectionState) error) func(utls.ConnectionState) error {
+	if fn == nil {
+		return nil
+	}
+	return func(cs utls.ConnectionState) error {
+		return fn(tls.ConnectionState{
+			Version:                     cs.Version,
+			HandshakeComplete:           cs.HandshakeComplete,
+			DidResume:                   cs.DidResume,
+			CipherSuite:                 cs.CipherSuite,
+			NegotiatedProtocol:          cs.NegotiatedProtocol,
+			NegotiatedProtocolIsMutual:  cs.NegotiatedProtocolIsMutual,
+			ServerName:                  cs.ServerName,
+			PeerCertificates:            cs.PeerCertificates,
+			VerifiedChains:              cs.VerifiedChains,
+			SignedCertificateTimestamps: cs.SignedCertificateTimestamps,
+			OCSPResponse:                cs.OCSPResponse,
+			TLSUnique:                   cs.TLSUnique,
+			ECHAccepted:                 cs.ECHAccepted,
+		})
+	}
 }
