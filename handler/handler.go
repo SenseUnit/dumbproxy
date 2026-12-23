@@ -202,10 +202,12 @@ func (s *ProxyHandler) HandleRequest(wr http.ResponseWriter, req *http.Request, 
 func (s *ProxyHandler) HandleGetRandom(wr http.ResponseWriter, req *http.Request, username string) {
 	if len(req.URL.Path) <= 1 || req.URL.Path[0] != '/' {
 		http.Error(wr, "Incorrect requested random data length", http.StatusBadRequest)
+		return
 	}
 	length, err := strconv.ParseInt(req.URL.Path[1:], 10, 64)
 	if err != nil || length < 0 {
 		http.Error(wr, "Incorrect requested random data length", http.StatusBadRequest)
+		return
 	}
 	var seed [32]byte
 	binary.NativeEndian.PutUint64(seed[0:], rand.Uint64())
