@@ -611,8 +611,10 @@ Usage of /home/user/go/bin/dumbproxy:
     	enables pprof debug endpoints listening on Unix domain socket
   -bind-reuseport
     	allow multiple server instances on the same port
+  -bind-stdio
+    	make proxy accept just one connection via stdio, overrides other binds if set.
   -bind-unix-socket value
-    	Unix domain socket to listen to, overrides bind-address if set.
+    	Unix domain socket to listen to, overrides other binds if set.
   -bw-limit value
     	per-user bandwidth limit in bytes per second
   -bw-limit-burst int
