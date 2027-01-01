@@ -337,9 +337,14 @@ func parse_args() *CLIArgs {
 		args.bind.af = "tcp"
 		return nil
 	})
-	flag.Func("bind-unix-socket", "Unix domain socket to listen to, overrides bind-address if set.", func(p string) error {
+	flag.Func("bind-unix-socket", "Unix domain socket to listen to, overrides other binds if set.", func(p string) error {
 		args.bind.address = p
 		args.bind.af = "unix"
+		return nil
+	})
+	flag.BoolFunc("bind-stdio", "make proxy accept just one connection via stdio, overrides other binds if set.", func(_ string) error {
+		args.bind.address = "stdio"
+		args.bind.af = "stdio"
 		return nil
 	})
 	flag.BoolVar(&args.bindReusePort, "bind-reuseport", false, "allow multiple server instances on the same port")
@@ -787,6 +792,8 @@ func run() int {
 
 	listenerFactory := net.Listen
 	switch {
+	case args.bind.af == "stdio":
+		listenerFactory = listenStdio
 	case args.mode.value == proxyModeStdIO:
 		listenerFactory = handler.DummyListen
 	case args.bindReusePort:

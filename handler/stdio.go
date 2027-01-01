@@ -29,6 +29,13 @@ type DummyAddress struct {
 	address string
 }
 
+func NewDummyAddress(network, address string) DummyAddress {
+	return DummyAddress{
+		network: network,
+		address: address,
+	}
+}
+
 func (a DummyAddress) Network() string {
 	return a.network
 }
@@ -65,10 +72,7 @@ func (l *DummyListener) Addr() net.Addr {
 
 func DummyListen(network, address string) (net.Listener, error) {
 	return &DummyListener{
-		address: DummyAddress{
-			network: network,
-			address: address,
-		},
-		closed: make(chan struct{}),
+		address: NewDummyAddress(network, address),
+		closed:  make(chan struct{}),
 	}, nil
 }
