@@ -24,7 +24,7 @@ func listenStdio(network, address string) (net.Listener, error) {
 		return nil, errors.New("only \"stdio\" network is supported by stdioListener")
 	}
 	return &stdioListener{
-		addr: handler.NewDummyAddress(network, address),
+		addr:      handler.NewDummyAddress(network, address),
 		waitClose: make(chan struct{}),
 	}, nil
 }
@@ -33,7 +33,7 @@ func (l *stdioListener) Accept() (net.Conn, error) {
 	l.mux.Lock()
 	if !l.yielded && !l.closed {
 		defer l.mux.Unlock()
-		conn, err := newStdioConn(l.addr)
+		conn, err := newStdioConn(l.addr, func() { l.Close() })
 		if err != nil {
 			return nil, err
 		}
@@ -62,10 +62,14 @@ func (l *stdioListener) Addr() net.Addr {
 
 type stdioConn struct {
 	addr net.Addr
+	clcb func()
 }
 
-func newStdioConn(address net.Addr) (stdioConn, error) {
-	return stdioConn{address}, nil
+func newStdioConn(address net.Addr, closeCallback func()) (stdioConn, error) {
+	return stdioConn{
+		addr: address,
+		clcb: sync.OnceFunc(closeCallback),
+	}, nil
 }
 
 func (c stdioConn) Read(b []byte) (n int, err error) {
@@ -85,16 +89,18 @@ func (c stdioConn) Write(b []byte) (n int, err error) {
 }
 
 func (c stdioConn) Close() error {
-	err1 := os.Stdin.Close()
-	err2 := os.Stdout.Close()
+	err1 := c.CloseRead()
+	err2 := c.CloseWrite()
 	return errors.Join(err1, err2)
 }
 
 func (c stdioConn) CloseRead() error {
+	defer c.clcb()
 	return os.Stdin.Close()
 }
 
 func (c stdioConn) CloseWrite() error {
+	defer c.clcb()
 	return os.Stdout.Close()
 }
 
